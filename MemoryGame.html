@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emoji Memory Game</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1e3a8a, #6d28d9); /* Gradient Background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            background: rgba(17, 24, 39, 0.85);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+            border-radius: 20px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.6);
+            padding: 30px;
+            backdrop-filter: blur(10px);
+        }
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 30px;
+        }
+        .card {
+            width: 100%;
+            padding-bottom: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s, border 0.3s;
+            cursor: pointer;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            border: 2px solid transparent;
+        }
+        .card.flip {
+            transform: rotateY(180deg);
+        }
+        .card.matched {
+            cursor: default;
+            pointer-events: none;
+            transform: rotateY(180deg) translateY(-5px) scale(1.02);
+            border: 2px solid #22c55e;
+            box-shadow: 0 8px 15px rgba(34, 197, 94, 0.4);
+        }
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 3rem;
+            border-radius: 10px;
+        }
+        .card-front {
+            background-color: #7c3aed;
+            color: white;
+            transform: rotateY(180deg);
+        }
+        .card-back {
+            background-color: #a78bfa;
+            color: white;
+            font-size: 2rem;
+            transform: rotateY(0deg);
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.3);
+        }
+        .button {
+            padding: 14px 28px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            background: linear-gradient(to right, #8b5cf6, #ec4899);
+            color: white;
+            transition: background 0.3s ease, transform 0.1s ease, box-shadow 0.3s ease;
+            box-shadow: 0 4px 12px rgba(236, 72, 153, 0.4);
+        }
+        .button:hover {
+            background: linear-gradient(to right, #ec4899, #f43f5e);
+            box-shadow: 0 6px 15px rgba(236, 72, 153, 0.5);
+        }
+        .message-box {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #4c1d95;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+            z-index: 1001;
+            font-size: 0.9rem;
+        }
+        .message-box.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        @media (max-width: 640px) {
+            .game-board {
+                grid-template-columns: repeat(3, 1fr);
+                max-width: 400px;
+            }
+            .card-face {
+                font-size: 2.5rem;
+            }
+            .card-back {
+                font-size: 1.5rem;
+            }
+            .container {
+                padding: 20px;
+            }
+            .button {
+                padding: 12px 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="text-3xl md:text-4xl font-bold text-white mb-6">
+            Emoji Memory Game
+        </h1>
+        <div class="flex justify-between w-full max-w-md text-white text-lg font-medium mb-6">
+            <span>Moves: <span id="moves-count">0</span></span>
+            <span>Matches: <span id="matches-count">0</span> / <span id="total-pairs">8</span></span>
+        </div>
+        <div id="game-board" class="game-board"></div>
+        <div class="flex flex-col md:flex-row gap-4 w-full justify-center">
+            <button id="reset-btn" class="button">Reset Game</button>
+        </div>
+        <div id="message-box" class="message-box"></div>
+    </div>
+
+    <script>
+        const gameBoard = document.getElementById('game-board');
+        const movesCountEl = document.getElementById('moves-count');
+        const matchesCountEl = document.getElementById('matches-count');
+        const totalPairsEl = document.getElementById('total-pairs');
+        const resetBtn = document.getElementById('reset-btn');
+        const messageBox = document.getElementById('message-box');
+
+        const allThemes = {
+            emojis: ['😀', '😎', '🤩', '🥳', '😴', '🤖', '👾', '👻'],
+            food: ['🍎', '🍕', '🍔', '🍟', '🍦', '🍩', '🍣', '🥦'],
+            animals: ['🐶', '🐱', '🐼', '🦊', '🦁', '🐸', '🐥', '🐠'],
+            travel: ['✈️', '🚢', '🚂', '🚗', '🚲', '🗺️', '🗼', '🗽'],
+            nature: ['🌳', '🌸', '☀️', '🌧️', '⚡', '🌊', '⛰️', '🍄'],
+            sports: ['⚽', '🏀', '🏈', '⚾', '🎾', '🏐', '🏉', '🎱'],
+            clothes: ['👕', '👖', '👗', '🧥', '🩱', '🧦', '🧣', '🧤']
+        };
+
+        let currentThemeEmojis = [];
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let moves = 0;
+        let lockBoard = false;
+
+        function showMessage(message, duration = 2000) {
+            messageBox.textContent = message;
+            messageBox.classList.add('show');
+            setTimeout(() => {
+                messageBox.classList.remove('show');
+            }, duration);
+        }
+
+        function shuffleArray(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex !== 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function initGame() {
+            gameBoard.innerHTML = '';
+            moves = 0;
+            matchedPairs = 0;
+            flippedCards = [];
+            lockBoard = false;
+
+            const themeKeys = Object.keys(allThemes);
+            const randomThemeKey = themeKeys[Math.floor(Math.random() * themeKeys.length)];
+            currentThemeEmojis = allThemes[randomThemeKey];
+
+            const gameEmojis = [...currentThemeEmojis, ...currentThemeEmojis];
+            shuffleArray(gameEmojis);
+
+            totalPairsEl.textContent = currentThemeEmojis.length;
+
+            gameEmojis.forEach((emoji, index) => {
+                const cardElement = document.createElement('div');
+                cardElement.classList.add('card');
+                cardElement.dataset.emoji = emoji;
+                cardElement.dataset.index = index;
+
+                cardElement.innerHTML = `
+                    <div class="card-face card-front">${emoji}</div>
+                    <div class="card-face card-back">?</div>
+                `;
+                cardElement.addEventListener('click', flipCard);
+                gameBoard.appendChild(cardElement);
+            });
+
+            updateScoreDisplay();
+        }
+
+        function updateScoreDisplay() {
+            movesCountEl.textContent = moves;
+            matchesCountEl.textContent = matchedPairs;
+        }
+
+        function flipCard(event) {
+            const clickedCard = event.currentTarget;
+
+            if (lockBoard || clickedCard.classList.contains('flip') || clickedCard.classList.contains('matched')) {
+                return;
+            }
+
+            clickedCard.classList.add('flip');
+            flippedCards.push(clickedCard);
+            moves++;
+            updateScoreDisplay();
+
+            if (flippedCards.length === 2) {
+                lockBoard = true;
+                checkForMatch();
+            }
+        }
+
+        function checkForMatch() {
+            const [firstCard, secondCard] = flippedCards;
+            const isMatch = firstCard.dataset.emoji === secondCard.dataset.emoji;
+
+            if (isMatch) {
+                disableCards();
+            } else {
+                unflipCards();
+            }
+        }
+
+        function disableCards() {
+            flippedCards.forEach(card => {
+                card.classList.add('matched');
+                card.removeEventListener('click', flipCard);
+            });
+            matchedPairs++;
+            updateScoreDisplay();
+            resetFlippedCards();
+            checkGameOver();
+        }
+
+        function unflipCards() {
+            setTimeout(() => {
+                flippedCards.forEach(card => card.classList.remove('flip'));
+                resetFlippedCards();
+            }, 1000);
+        }
+
+        function resetFlippedCards() {
+            flippedCards = [];
+            lockBoard = false;
+        }
+
+        function checkGameOver() {
+            if (matchedPairs === currentThemeEmojis.length) {
+                setTimeout(() => {
+                    showMessage(`Congratulations! You matched all pairs in ${moves} moves!`, 5000);
+                }, 500);
+            }
+        }
+
+        resetBtn.addEventListener('click', initGame);
+        window.onload = initGame;
+    </script>
+</body>
+</html>
